@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SkeuoAuth</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="stage">
+    <section class="card card--sapphire">
+      <h1>Sapphire<br />Blue</h1>
+      <p>Register</p>
+      <form id="registerForm">
+        <input id="regUser" placeholder="username" autocomplete="off" />
+        <input id="regPass" type="password" placeholder="password" />
+        <button type="submit">Create</button>
+      </form>
+      <p id="regMsg" class="msg"></p>
+    </section>
+
+    <section class="card card--ocean">
+      <h1>Ocean<br />Blue</h1>
+      <p>Log in</p>
+      <form id="loginForm">
+        <input id="logUser" placeholder="username" autocomplete="off" />
+        <input id="logPass" type="password" placeholder="password" />
+        <button type="submit">Enter</button>
+      </form>
+      <p id="logMsg" class="msg"></p>
+    </section>
+
+    <section class="card card--jade">
+      <h1>Neon<br />Jade</h1>
+      <p>Session</p>
+      <button id="meBtn">Who am I?</button>
+      <button id="adminBtn">Admin list</button>
+      <button id="outBtn">Log out</button>
+      <p id="jadeMsg" class="msg"></p>
+    </section>
+  </main>
+
+  <script>
+    // JWT lives in memory only (never localStorage) so XSS cannot steal it
+    let jwtToken = null;
+    let csrfToken = null;
+
+    async function getCsrf() {
+      const r = await fetch("/csrf");
+      const j = await r.json();
+      csrfToken = j.csrfToken;
+    }
+
+    async function api(path, body) {
+      const r = await fetch(path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          ...(body ? { "x-csrf-token": csrfToken } : {}),
+          ...(jwtToken && body ? { Authorization: "Bearer " + jwtToken } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return { status: r.status, json: await r.json().catch(() => ({})) };
+    }
+
+    document.getElementById("registerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { status, json } = await api("/api/auth/register", {
+        username: regUser.value, password: regPass.value,
+      });
+      regMsg.textContent = json.error || json.message || ("HTTP " + status);
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { status, json } = await api("/api/auth/login", {
+        username: logUser.value, password: logPass.value,
+      });
+      if (json.token) jwtToken = json.token;
+      logMsg.textContent = json.token ? "Logged in ✓" : json.error || ("HTTP " + status);
+    });
+
+    meBtn.onclick = async () => {
+      const { status, json } = await api("/api/auth/me");
+      jadeMsg.textContent = status === 200 ? JSON.stringify(json.user) : "Not logged in";
+    };
+
+    adminBtn.onclick = async () => {
+      const { status, json } = await api("/api/auth/admin/users");
+      jadeMsg.textContent = status === 200 ? json.users.join(", ") : json.error;
+    };
+
+    outBtn.onclick = async () => {
+      await api("/api/auth/logout", {});
+      jwtToken = null;
+      jadeMsg.textContent = "Logged out";
+    };
+
+    getCsrf();
+  </script>
+</body>
+</html>
