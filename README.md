@@ -24,4 +24,4 @@ Broken access control, JWT tampering, CSRF, weak passwords,
 username enumeration (register + login), privilege escalation, XSS token theft.
 
 ## Default admin
-admin / Admin!2345 (demo only; change before real use)
+admin / Admin!2345 
